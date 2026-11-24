@@ -32,7 +32,7 @@ The jar is created at `build/libs/XaeroMultiWorld-<version>.jar`.
 
 Xaero's map mods store map data per world and rely on the server to tell them which world the player is in:
 
-1. When a player joins or switches worlds, the plugin sends a world ID over the `xaeroworldmap:main` and `xaerominimap:main` plugin channels.
+1. When a player joins or switches worlds, the plugin sends a world ID over the `xaeroworldmap:main` and `xaerominimap:main` plugin channels. World switches are detected with `PlayerChangedWorldEvent` on Bukkit, Spigot and Paper. Folia never fires that event, so there the plugin listens to Paper's `EntityAddToWorldEvent` instead.
 2. The ID is generated deterministically from the world folder path and server port, so it stays the same across restarts without any stored state.
 3. If that fails, the plugin falls back to a persistent `xaeromap.txt` file next to your world folders.
 

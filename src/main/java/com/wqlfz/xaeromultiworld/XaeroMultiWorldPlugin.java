@@ -12,9 +12,13 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.bstats.bukkit.Metrics;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRegisterChannelEvent;
@@ -32,6 +36,8 @@ public class XaeroMultiWorldPlugin extends JavaPlugin implements Listener {
 
 	private static final boolean FOLIA = hasClass("io.papermc.paper.threadedregions.RegionizedServer");
 
+	private static final String ENTITY_ADD_TO_WORLD_EVENT = "com.destroystokyo.paper.event.entity.EntityAddToWorldEvent";
+
 	private int serverLevelId;
 
 	@Override
@@ -41,6 +47,9 @@ public class XaeroMultiWorldPlugin extends JavaPlugin implements Listener {
 		this.getServer().getMessenger().registerOutgoingPluginChannel(this, WORLDMAP_CHANNEL);
 		this.getServer().getMessenger().registerOutgoingPluginChannel(this, MINIMAP_CHANNEL);
 		this.getServer().getPluginManager().registerEvents(this, this);
+		if (FOLIA) {
+			this.registerFoliaWorldChangeListener();
+		}
 
 		try {
 			new Metrics(this, 32708);
@@ -70,6 +79,28 @@ public class XaeroMultiWorldPlugin extends JavaPlugin implements Listener {
 	@EventHandler
 	public void onPlayerChangedWorld(PlayerChangedWorldEvent event) {
 		this.sendPlayerWorldIdToChannels(event.getPlayer());
+	}
+
+	private void registerFoliaWorldChangeListener() {
+		final Class<? extends Event> eventClass;
+		try {
+			eventClass = Class.forName(ENTITY_ADD_TO_WORLD_EVENT).asSubclass(Event.class);
+		} catch (ClassNotFoundException | ClassCastException ex) {
+			log.warning("Folia detected but " + ENTITY_ADD_TO_WORLD_EVENT
+				+ " is unavailable; maps will not follow players across world changes");
+			return;
+		}
+
+		this.getServer().getPluginManager().registerEvent(eventClass, this, EventPriority.MONITOR, (listener, event) -> {
+			if (!eventClass.isInstance(event)) {
+				return;
+			}
+
+			Entity entity = ((EntityEvent) event).getEntity();
+			if (entity instanceof Player) {
+				this.sendPlayerWorldIdToChannels((Player) entity);
+			}
+		}, this);
 	}
 
 	@EventHandler
